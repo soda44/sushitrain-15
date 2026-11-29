@@ -1,0 +1,48 @@
+name: "Build iOS 15 port"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+env:
+  GO_VERSION: "~1.27.0"   # keep whatever go.mod / the repo requires
+
+jobs:
+  build:
+    runs-on: macos-15      # adjust if needed, see above
+    steps:
+      - name: Check Xcode
+        run: |
+          ls /Applications | grep -i xcode
+          xcodebuild -version
+
+      - name: Install iOS platform
+        run: xcodebuild -downloadPlatform iOS
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+          check-latest: true
+
+      - name: Build core
+        run: make core
+
+      - name: Build for iOS
+        run: |
+          make ios
+          make cleanup
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          /usr/bin/ditto -c -k --keepParent Build "dist/sushitrain-${{ github.sha }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: dist/sushitrain-${{ github.sha }}.zip
+          retention-days: 3
