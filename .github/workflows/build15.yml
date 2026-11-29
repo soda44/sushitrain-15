@@ -27,14 +27,19 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
           check-latest: true
-
+      
+      - name: Set deployment target to iOS 15
+        run: |
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' Sushitrain.xcodeproj/project.pbxproj
+          grep -n "DEPLOYMENT_TARGET" Sushitrain.xcodeproj/project.pbxproj | head
+          
       - name: Build core
         run: make core
 
       - name: Build for iOS
         run: |
-          make ios
-          make cleanup
+          set -o pipefail
+          make ios 2>&1 | tee build.log || (grep -E "error:|warning: .*(deprecated|unavailable)" build.log | head -60; exit 1)
 
       - name: Package
         run: |
